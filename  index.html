@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#fafaf7" />
+  <title>マルチタイマー</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⏱️%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg-page: #fafaf7;
+      --bg-card: #ffffff;
+      --bg-secondary: #f3f2ed;
+      --bg-info: #e6f1fb;
+      --bg-danger: #fcebeb;
+      --text-primary: #1a1a18;
+      --text-secondary: #5f5e5a;
+      --text-tertiary: #888780;
+      --text-info: #0c447c;
+      --text-danger: #a32d2d;
+      --border-tertiary: rgba(0, 0, 0, 0.1);
+      --border-secondary: rgba(0, 0, 0, 0.2);
+      --border-info: #378add;
+      --border-danger: #e24b4a;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-page: #1a1a18;
+        --bg-card: #2c2c2a;
+        --bg-secondary: #232321;
+        --bg-info: #042c53;
+        --bg-danger: #501313;
+        --text-primary: #f1efe8;
+        --text-secondary: #b4b2a9;
+        --text-tertiary: #888780;
+        --text-info: #b5d4f4;
+        --text-danger: #f7c1c1;
+        --border-tertiary: rgba(255, 255, 255, 0.12);
+        --border-secondary: rgba(255, 255, 255, 0.25);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    .app {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    h1 {
+      font-size: 18px;
+      font-weight: 500;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    button {
+      background: transparent;
+      color: var(--text-primary);
+      border: 0.5px solid var(--border-secondary);
+      border-radius: var(--radius-md);
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:hover { background: var(--bg-secondary); }
+    button:active { transform: scale(0.97); }
+    input {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 0.5px solid var(--border-secondary);
+      border-radius: var(--radius-md);
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 14px;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--border-info);
+    }
+    #reset-all {
+      font-size: 12px;
+      padding: 6px 10px;
+    }
+    #timers {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .big-timer {
+      padding: 1.25rem 1rem;
+      text-align: center;
+      background: var(--bg-card);
+      border: 0.5px solid var(--border-tertiary);
+      border-radius: var(--radius-lg);
+    }
+    .big-timer.blinking {
+      animation: card-blink 0.5s ease-in-out 8;
+    }
+    @keyframes card-blink {
+      0%, 100% { background: var(--bg-card); border-color: var(--border-tertiary); }
+      50% { background: var(--bg-danger); border-color: var(--border-danger); }
+    }
+    .timer-name-input {
+      width: 100%;
+      max-width: 240px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: center;
+      background: transparent;
+      border: 0.5px dashed transparent;
+      color: var(--text-secondary);
+      margin: 0 auto 0.5rem;
+      display: block;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .timer-name-input:hover { border-color: var(--border-tertiary); }
+    .timer-name-input:focus {
+      border-color: var(--border-info);
+      border-style: solid;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+    }
+    .big-display {
+      font-size: 56px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -1px;
+      color: var(--text-primary);
+      line-height: 1.1;
+      margin-bottom: 0.25rem;
+    }
+    .big-display.alarming {
+      animation: text-blink 0.5s ease-in-out 8;
+    }
+    @keyframes text-blink {
+      0%, 100% { color: var(--text-primary); }
+      50% { color: var(--text-danger); }
+    }
+    .big-status {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 1rem;
+      min-height: 16px;
+    }
+    .big-controls {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+    .big-controls button { min-width: 90px; }
+    .alarms-section {
+      border-top: 0.5px solid var(--border-tertiary);
+      padding-top: 0.75rem;
+    }
+    .alarms-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .alarms-label {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      letter-spacing: 0.05em;
+    }
+    .alarms-edit-toggle {
+      font-size: 11px;
+      padding: 3px 8px;
+    }
+    .alarms-edit-toggle.editing {
+      background: var(--bg-info);
+      color: var(--text-info);
+      border-color: var(--border-info);
+    }
+    .alarm-chips {
+      display: flex;
+      gap: 5px;
+      justify-content: center;
+      flex-wrap: wrap;
+      min-height: 28px;
+    }
+    .alarm-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      font-size: 12px;
+      border: 0.5px solid var(--border-tertiary);
+      background: transparent;
+      border-radius: var(--radius-md);
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+    .alarm-chip.active {
+      background: var(--bg-info);
+      color: var(--text-info);
+      border-color: var(--border-info);
+    }
+    .alarm-chip .remove-x {
+      font-size: 13px;
+      line-height: 1;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      padding: 0 2px;
+    }
+    .alarm-chip .remove-x:hover { color: var(--text-danger); }
+    .add-alarm-row {
+      display: flex;
+      gap: 5px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+    .add-alarm-row input {
+      width: 70px;
+      padding: 4px 8px;
+      font-size: 12px;
+      text-align: center;
+    }
+    .add-alarm-row button {
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    .active-alarms {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+      min-height: 14px;
+    }
+    footer {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-tertiary);
+      margin-top: 1.5rem;
+      padding-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>マルチタイマー</h1>
+      <button id="reset-all">↻ 全リセット</button>
+    </header>
+    <div id="timers"></div>
+    <footer>5つのタイマーを同時に走らせられます</footer>
+  </div>
+
+  <script>
+  (function() {
+    const container = document.getElementById('timers');
+    const resetAllBtn = document.getElementById('reset-all');
+    const DEFAULT_ALARMS = [6, 30, 45, 60, 75];
+    const BLINK_DURATION_MS = 4000;
+    const STORAGE_KEY = 'multitimer_state_v1';
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){}
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playBeep() {
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        for (let i = 0; i < 3; i++) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.frequency.value = 880;
+          osc.type = 'sine';
+          const start = audioCtx.currentTime + i * 0.4;
+          gain.gain.setValueAtTime(0, start);
+          gain.gain.linearRampToValueAtTime(0.3, start + 0.02);
+          gain.gain.linearRampToValueAtTime(0, start + 0.3);
+          osc.start(start);
+          osc.stop(start + 0.35);
+        }
+      } catch (e) {}
+    }
+
+    function fmt(ms) {
+      const totalSec = ms / 1000;
+      const min = Math.floor(totalSec / 60);
+      const sec = Math.floor(totalSec % 60);
+      const tenths = Math.floor((totalSec * 10) % 10);
+      return String(min).padStart(2, '0') + ':' + String(sec).padStart(2, '0') + '.' + tenths;
+    }
+
+    function triggerBlink(card, display) {
+      card.classList.remove('blinking');
+      display.classList.remove('alarming');
+      void card.offsetWidth;
+      card.classList.add('blinking');
+      display.classList.add('alarming');
+      setTimeout(() => {
+        card.classList.remove('blinking');
+        display.classList.remove('alarming');
+      }, BLINK_DURATION_MS);
+    }
+
+    // 永続化 ---------
+    const allTimers = [];
+    function saveState() {
+      try {
+        const data = allTimers.map(t => ({
+          name: t.nameInput.value,
+          alarmList: t.state.alarmList,
+          activeAlarms: [...t.state.activeAlarms]
+        }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {}
+    }
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) { return null; }
+    }
+    const saved = loadState();
+
+    function createTimer(idx) {
+      const initial = saved && saved[idx] ? saved[idx] : null;
+      const state = {
+        running: false,
+        startTime: 0,
+        elapsed: 0,
+        rafId: null,
+        alarmList: initial ? [...initial.alarmList] : [...DEFAULT_ALARMS],
+        activeAlarms: new Set(initial ? initial.activeAlarms : [6]),
+        firedAlarms: new Set(),
+        editMode: false
+      };
+
+      const card = document.createElement('div');
+      card.className = 'big-timer';
+      card.innerHTML = `
+        <input type="text" class="timer-name-input" placeholder="タイマー ${idx + 1}（タップで名前変更）" />
+        <div class="big-display">00:00.0</div>
+        <div class="big-status">タップでスタート</div>
+        <div class="big-controls">
+          <button class="start-btn">▶ スタート</button>
+          <button class="reset-btn">↻ リセット</button>
+        </div>
+        <div class="alarms-section">
+          <div class="alarms-header">
+            <span class="alarms-label">アラーム設定</span>
+            <button class="alarms-edit-toggle">✎ 編集</button>
+          </div>
+          <div class="alarm-chips"></div>
+          <div class="add-alarm-row" style="display: none;">
+            <input type="number" class="add-input" placeholder="分" min="1" max="999" inputmode="numeric" />
+            <button class="add-btn">+ 追加</button>
+          </div>
+          <div class="active-alarms"></div>
+        </div>
+      `;
+
+      const nameInput = card.querySelector('.timer-name-input');
+      if (initial && initial.name) nameInput.value = initial.name;
+      const display = card.querySelector('.big-display');
+      const status = card.querySelector('.big-status');
+      const startBtn = card.querySelector('.start-btn');
+      const resetBtn = card.querySelector('.reset-btn');
+      const chipsEl = card.querySelector('.alarm-chips');
+      const activeAlarmsEl = card.querySelector('.active-alarms');
+      const editToggle = card.querySelector('.alarms-edit-toggle');
+      const addRow = card.querySelector('.add-alarm-row');
+      const addInput = card.querySelector('.add-input');
+      const addBtn = card.querySelector('.add-btn');
+
+      function updateActiveAlarmsLabel() {
+        if (state.activeAlarms.size === 0) {
+          activeAlarmsEl.textContent = '';
+          return;
+        }
+        const sorted = [...state.activeAlarms].sort((a, b) => a - b);
+        activeAlarmsEl.textContent = '🔔 ' + sorted.map(m => m + '分').join('、') + ' でアラーム';
+      }
+
+      function renderChips() {
+        chipsEl.innerHTML = '';
+        state.alarmList.sort((a, b) => a - b);
+        for (const min of state.alarmList) {
+          const chip = document.createElement('span');
+          chip.className = 'alarm-chip' + (state.activeAlarms.has(min) ? ' active' : '');
+          chip.innerHTML = `<span class="chip-label">${min}分</span>` +
+            (state.editMode ? `<span class="remove-x" data-min="${min}">×</span>` : '');
+
+          chip.querySelector('.chip-label').addEventListener('click', () => {
+            if (state.editMode) return;
+            if (state.activeAlarms.has(min)) state.activeAlarms.delete(min);
+            else state.activeAlarms.add(min);
+            updateActiveAlarmsLabel();
+            renderChips();
+            saveState();
+          });
+
+          const xBtn = chip.querySelector('.remove-x');
+          if (xBtn) {
+            xBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              state.alarmList = state.alarmList.filter(m => m !== min);
+              state.activeAlarms.delete(min);
+              state.firedAlarms.delete(min);
+              updateActiveAlarmsLabel();
+              renderChips();
+              saveState();
+            });
+          }
+
+          chipsEl.appendChild(chip);
+        }
+      }
+
+      function toggleEditMode() {
+        state.editMode = !state.editMode;
+        if (state.editMode) {
+          editToggle.classList.add('editing');
+          editToggle.textContent = '✓ 完了';
+          addRow.style.display = 'flex';
+        } else {
+          editToggle.classList.remove('editing');
+          editToggle.textContent = '✎ 編集';
+          addRow.style.display = 'none';
+        }
+        renderChips();
+      }
+
+      function addAlarm() {
+        const val = parseInt(addInput.value);
+        if (!val || val < 1 || val > 999) {
+          addInput.focus();
+          return;
+        }
+        if (!state.alarmList.includes(val)) {
+          state.alarmList.push(val);
+          state.activeAlarms.add(val);
+        }
+        addInput.value = '';
+        updateActiveAlarmsLabel();
+        renderChips();
+        saveState();
+      }
+
+      function tick() {
+        if (!state.running) return;
+        state.elapsed = Date.now() - state.startTime;
+        display.textContent = fmt(state.elapsed);
+
+        const elapsedMin = state.elapsed / 60000;
+        for (const min of state.activeAlarms) {
+          if (elapsedMin >= min && !state.firedAlarms.has(min)) {
+            state.firedAlarms.add(min);
+            playBeep();
+            status.textContent = '🔔 ' + min + '分経過！';
+            triggerBlink(card, display);
+            try {
+              if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]);
+            } catch (e) {}
+          }
+        }
+
+        state.rafId = requestAnimationFrame(tick);
+      }
+
+      function startOrPause() {
+        ensureAudio();
+        if (state.running) {
+          state.running = false;
+          cancelAnimationFrame(state.rafId);
+          startBtn.textContent = '▶ 再開';
+          status.textContent = '一時停止中';
+        } else {
+          state.running = true;
+          state.startTime = Date.now() - state.elapsed;
+          startBtn.textContent = '⏸ 停止';
+          status.textContent = '計測中…';
+          tick();
+        }
+      }
+
+      function reset() {
+        state.running = false;
+        cancelAnimationFrame(state.rafId);
+        state.elapsed = 0;
+        state.firedAlarms.clear();
+        display.textContent = '00:00.0';
+        card.classList.remove('blinking');
+        display.classList.remove('alarming');
+        startBtn.textContent = '▶ スタート';
+        status.textContent = 'タップでスタート';
+      }
+
+      startBtn.addEventListener('click', startOrPause);
+      resetBtn.addEventListener('click', reset);
+      editToggle.addEventListener('click', toggleEditMode);
+      addBtn.addEventListener('click', addAlarm);
+      addInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') addAlarm();
+      });
+      nameInput.addEventListener('change', saveState);
+      nameInput.addEventListener('blur', saveState);
+
+      updateActiveAlarmsLabel();
+      renderChips();
+      return { card, reset, state, nameInput };
+    }
+
+    for (let i = 0; i < 5; i++) {
+      const t = createTimer(i);
+      container.appendChild(t.card);
+      allTimers.push(t);
+    }
+
+    resetAllBtn.addEventListener('click', () => {
+      allTimers.forEach(t => t.reset());
+    });
+
+    // 画面スリープ防止（対応端末のみ）
+    let wakeLock = null;
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {}
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') requestWakeLock();
+    });
+    requestWakeLock();
+  })();
+  </script>
+</body>
+</html>
